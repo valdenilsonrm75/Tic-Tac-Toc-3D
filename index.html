@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe 3D: Championship Pro</title>
+    <style>
+        :root {
+            --bg: #f5f5f7;
+            --glass: rgba(255, 255, 255, 0.9);
+            --shadow: 0 8px 32px rgba(0,0,0,0.15);
+            --accent: #0071e3;
+            --playerX: #2ecc71;
+            --playerO: #e74c3c;
+        }
+        body { margin: 0; overflow: hidden; background: var(--bg); font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        #ui {
+            position: absolute; top: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center;
+            pointer-events: none; padding: 15px; box-sizing: border-box; z-index: 10;
+        }
+
+        .setup-panel {
+            pointer-events: auto; background: var(--glass); backdrop-filter: blur(10px);
+            padding: 15px; border-radius: 24px; box-shadow: var(--shadow);
+            display: flex; flex-direction: column; gap: 12px; margin-bottom: 15px;
+            width: 280px;
+        }
+        .row { display: flex; gap: 8px; justify-content: center; align-items: center; }
+        
+        .symbol-select { display: flex; gap: 5px; background: #eee; padding: 3px; border-radius: 10px; }
+        .sym-btn {
+            border: none; background: none; padding: 5px 15px; border-radius: 8px;
+            cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.2s; color: #666;
+        }
+        .sym-btn.active.x { background: var(--playerX); color: white; }
+        .sym-btn.active.o { background: var(--playerO); color: white; }
+
+        .player-input {
+            border: 1px solid #ddd; padding: 8px; border-radius: 8px; width: 100%;
+            font-weight: bold; text-align: center; font-size: 12px; outline: none;
+        }
+
+        .difficulty-select { display: flex; background: #eee; border-radius: 8px; padding: 2px; }
+        .difficulty-select.locked { opacity: 0.5; pointer-events: none; }
+        
+        .diff-btn {
+            flex: 1; border: none; background: none; font-size: 10px; padding: 5px 10px;
+            cursor: pointer; border-radius: 6px; font-weight: bold; color: #666;
+        }
+        .diff-btn.active { background: white; color: var(--accent); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        .scoreboard {
+            display: flex; gap: 40px; pointer-events: auto;
+            background: var(--glass); padding: 10px 40px;
+            border-radius: 50px; box-shadow: var(--shadow); border: 2px solid #fff;
+        }
+        .score-item { text-align: center; }
+        .score-val { font-size: 28px; font-weight: bold; display: block; color: var(--accent); }
+        .player-name-label { font-size: 11px; font-weight: 600; color: #555; text-transform: uppercase; }
+
+        .bottom-controls {
+            position: absolute; bottom: 25px; display: flex; flex-direction: column;
+            gap: 10px; align-items: center; pointer-events: auto; width: 100%;
+        }
+        
+        #status {
+            color: #333; font-size: 0.9rem; font-weight: bold;
+            margin: 10px 0; background: var(--glass); padding: 8px 20px; border-radius: 12px;
+        }
+
+        button.main-btn {
+            padding: 12px 18px; font-size: 11px; font-weight: bold;
+            border: none; border-radius: 12px; cursor: pointer;
+            transition: all 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .btn-start { background: var(--accent); color: white; }
+        .btn-ai { background: #5856d6; color: white; }
+        .btn-reset { background: #ff3b30; color: white; }
+
+        #congrats-screen {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            z-index: 1000; flex-direction: column; align-items: center; justify-content: center;
+            color: white; text-align: center;
+        }
+        #fireworks-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+    </style>
+</head>
+<body>
+
+    <canvas id="fireworks-canvas"></canvas>
+
+    <div id="congrats-screen">
+        <h1 style="font-size: 5rem; color: #ffcc00; margin: 0; text-shadow: 0 0 20px #ff9f0a;">PARABÉNS!</h1>
+        <p id="winner-announcement" style="font-size: 2rem; margin: 20px 0; font-weight: bold; text-transform: uppercase;"></p>
+        <button class="main-btn btn-start" style="font-size: 20px; padding: 15px 40px;" onclick="resetEverything()">JOGAR NOVAMENTE</button>
+    </div>
+
+    <div id="ui">
+        <div class="setup-panel">
+            <input type="text" id="nameP1" class="player-input" value="JOGADOR 1">
+            <div id="localExtra" style="display: none; flex-direction: column; gap: 10px;">
+                <input type="text" id="nameP2" class="player-input" value="JOGADOR 2">
+                <div class="row">
+                    <span style="font-size: 10px; font-weight: bold;">J1 ESCOLHE:</span>
+                    <div class="symbol-select" id="symContainer">
+                        <button id="btnChooseX" class="sym-btn active x" onclick="setPlayerSymbol('X')">X</button>
+                        <button id="btnChooseO" class="sym-btn o" onclick="setPlayerSymbol('O')">O</button>
+                    </div>
+                </div>
+            </div>
+            <div id="aiExtra">
+                <div class="difficulty-select" id="diffContainer">
+                    <button class="diff-btn" onclick="setDiff(0)">FÁCIL</button>
+                    <button class="diff-btn active" onclick="setDiff(1)">MÉDIO</button>
+                    <button class="diff-btn" onclick="setDiff(2)">DIFÍCIL</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="scoreboard">
+            <div class="score-item">
+                <span id="labelX" class="player-name-label">X</span>
+                <span id="scoreX" class="score-val">0</span>
+            </div>
+            <div class="score-item">
+                <span id="labelO" class="player-name-label">O</span>
+                <span id="scoreO" class="score-val">0</span>
+            </div>
+        </div>
+
+        <p id="status">BEM-VINDO!</p>
+
+        <div class="bottom-controls">
+            <div class="row" style="gap:8px; pointer-events:auto;">
+                <button class="main-btn btn-start" onclick="setupMode(false)">MODO LOCAL</button>
+                <button class="main-btn btn-ai" onclick="setupMode(true)">MODO IA</button>
+            </div>
+            <div class="row" style="gap:8px; pointer-events:auto;">
+                <button class="main-btn" style="background:white; color:#333;" onclick="handleUndo()">DESFAZER</button>
+                <button class="main-btn btn-reset" onclick="resetEverything()">ZERAR TUDO</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // Lógica de Fogos de Artifício (Canvas 2D)
+        const canvas = document.getElementById('fireworks-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let fireworksActive = false;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y; this.color = color;
+                this.velocity = {
+                    x: (Math.random() - 0.5) * 8,
+                    y: (Math.random() - 0.5) * 8
+                };
+                this.alpha = 1;
+                this.friction = 0.95;
+            }
+            draw() {
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+            update() {
+                this.velocity.x *= this.friction;
+                this.velocity.y *= this.friction;
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.alpha -= 0.01;
+            }
+        }
+
+        function spawnFirework() {
+            const x = Math.random() * canvas.width;
+            const y = Math.random() * canvas.height * 0.5;
+            const color = `hsl(${Math.random() * 360}, 100%, 50%)`;
+            for (let i = 0; i < 30; i++) particles.push(new Particle(x, y, color));
+        }
+
+        function animateFireworks() {
+            if (!fireworksActive && particles.length === 0) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (fireworksActive && Math.random() < 0.1) spawnFirework();
+            particles.forEach((p, i) => {
+                if (p.alpha <= 0) particles.splice(i, 1);
+                else { p.update(); p.draw(); }
+            });
+            requestAnimationFrame(animateFireworks);
+        }
+
+        // Lógica Principal do Jogo
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf5f5f7);
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        camera.position.set(0, 5, 5);
+        controls.enableDamping = true;
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(5, 10, 5);
+        light.castShadow = true;
+        scene.add(light);
+
+        let board = Array(9).fill(null);
+        let history = [];
+        let currentPlayer = 'X';
+        let j1Symbol = 'X'; 
+        let gameActive = false;
+        let vsAI = false;
+        let difficulty = 1; 
+        let scores = { X: 0, O: 0 };
+        let matchStarted = false;
+        
+        const cells = [];
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        const cellMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+        for (let i = 0; i < 9; i++) {
+            const cell = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 1.1), cellMat);
+            cell.position.set(((i % 3) - 1) * 1.25, 0, (Math.floor(i / 3) - 1) * 1.25);
+            cell.userData = { index: i };
+            cell.receiveShadow = true;
+            cells.push(cell);
+            scene.add(cell);
+        }
+
+        window.setPlayerSymbol = (sym) => {
+            if (matchStarted && gameActive) return;
+            j1Symbol = sym;
+            document.getElementById('btnChooseX').classList.toggle('active', sym === 'X');
+            document.getElementById('btnChooseO').classList.toggle('active', sym === 'O');
+        };
+
+        window.setDiff = (val) => {
+            if (matchStarted) return;
+            difficulty = val;
+            const btns = document.querySelectorAll('.diff-btn');
+            btns.forEach((b, i) => b.classList.toggle('active', i === val));
+        };
+
+        window.setupMode = (isAI) => {
+            vsAI = isAI;
+            document.getElementById('localExtra').style.display = isAI ? 'none' : 'flex';
+            document.getElementById('aiExtra').style.display = isAI ? 'flex' : 'none';
+            const n1 = document.getElementById('nameP1').value.toUpperCase();
+            const n2 = document.getElementById('nameP2').value.toUpperCase();
+
+            if (vsAI) {
+                j1Symbol = 'X';
+                document.getElementById('labelX').innerText = n1;
+                document.getElementById('labelO').innerText = "IA";
+            } else {
+                if (j1Symbol === 'X') {
+                    document.getElementById('labelX').innerText = n1;
+                    document.getElementById('labelO').innerText = n2;
+                } else {
+                    document.getElementById('labelO').innerText = n1;
+                    document.getElementById('labelX').innerText = n2;
+                }
+            }
+            resetBoard();
+        };
+
+        function resetBoard() {
+            board.fill(null);
+            history.forEach(h => scene.remove(h.mesh));
+            history = [];
+            gameActive = true;
+            currentPlayer = 'X';
+            updateUI();
+            if (vsAI && j1Symbol === 'O') setTimeout(aiMove, 600);
+        }
+
+        window.resetEverything = () => {
+            scores = { X: 0, O: 0 };
+            document.getElementById('scoreX').innerText = '0';
+            document.getElementById('scoreO').innerText = '0';
+            document.getElementById('congrats-screen').style.display = 'none';
+            fireworksActive = false;
+            matchStarted = false;
+            document.getElementById('diffContainer').classList.remove('locked');
+            resetBoard();
+        };
+
+        window.handleUndo = () => {
+            if (!gameActive || history.length === 0) return;
+            const steps = vsAI ? 2 : 1;
+            for(let i=0; i<steps; i++) {
+                if (history.length > 0) {
+                    const last = history.pop();
+                    board[last.index] = null;
+                    scene.remove(last.mesh);
+                    currentPlayer = last.player;
+                }
+            }
+            updateUI();
+        };
+
+        function updateUI() {
+            const name = currentPlayer === 'X' ? document.getElementById('labelX').innerText : document.getElementById('labelO').innerText;
+            document.getElementById('status').innerText = `VEZ DE: ${name}`;
+        }
+
+        function makeMove(idx) {
+            if (!gameActive || board[idx]) return;
+            if (!matchStarted) {
+                matchStarted = true;
+                document.getElementById('diffContainer').classList.add('locked');
+            }
+            const mesh = createPiece(currentPlayer, idx);
+            board[idx] = currentPlayer;
+            history.push({ index: idx, mesh, player: currentPlayer });
+
+            const winLine = checkWinner();
+            if (winLine) {
+                processWin(winLine);
+            } else {
+                currentPlayer = (currentPlayer === 'X') ? 'O' : 'X';
+                updateUI();
+                if (vsAI && currentPlayer === 'O' && gameActive) setTimeout(aiMove, 600);
+            }
+        }
+
+        function aiMove() {
+            const avail = board.map((v, i) => v === null ? i : null).filter(v => v !== null);
+            let moveIndex;
+            if (difficulty === 0) moveIndex = Math.random() < 0.8 ? avail[Math.floor(Math.random() * avail.length)] : getBestMove(board, 'O').index;
+            else if (difficulty === 1) moveIndex = Math.random() < 0.3 ? avail[Math.floor(Math.random() * avail.length)] : getBestMove(board, 'O').index;
+            else moveIndex = getBestMove(board, 'O').index;
+            makeMove(moveIndex);
+        }
+
+        function createPiece(type, index) {
+            const x = ((index % 3) - 1) * 1.25;
+            const z = (Math.floor(index / 3) - 1) * 1.25;
+            let mesh;
+            if (type === 'X') {
+                const g = new THREE.Group();
+                const m = new THREE.MeshStandardMaterial({ color: 0x2ecc71, metalness: 0.4 });
+                const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.15, 0.15), m); b1.rotation.y = Math.PI/4;
+                const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.15, 0.15), m); b2.rotation.y = -Math.PI/4;
+                g.add(b1, b2); mesh = g;
+            } else {
+                mesh = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.1, 16, 100), new THREE.MeshStandardMaterial({ color: 0xe74c3c, metalness: 0.4 }));
+                mesh.rotation.x = Math.PI / 2;
+            }
+            mesh.position.set(x, 0.3, z);
+            scene.add(mesh);
+            return mesh;
+        }
+
+        function processWin(result) {
+            gameActive = false;
+            if (result !== 'TIE') {
+                scores[currentPlayer]++;
+                document.getElementById(`score${currentPlayer}`).innerText = scores[currentPlayer];
+                if (scores[currentPlayer] >= 10) {
+                    const finalName = currentPlayer === 'X' ? document.getElementById('labelX').innerText : document.getElementById('labelO').innerText;
+                    document.getElementById('winner-announcement').innerText = `${finalName} É O GRANDE CAMPEÃO!`;
+                    document.getElementById('congrats-screen').style.display = 'flex';
+                    fireworksActive = true;
+                    animateFireworks();
+                } else {
+                    document.getElementById('status').innerText = "VITÓRIA!";
+                    setTimeout(resetBoard, 1500);
+                }
+            } else {
+                document.getElementById('status').innerText = "EMPATE!";
+                setTimeout(resetBoard, 1500);
+            }
+        }
+
+        function getBestMove(b, p) {
+            const minimax = (board, player) => {
+                const avail = board.map((v, i) => v === null ? i : null).filter(v => v !== null);
+                if (checkSimple(board, 'X')) return {score: -10};
+                if (checkSimple(board, 'O')) return {score: 10};
+                if (avail.length === 0) return {score: 0};
+                const moves = [];
+                for (let i of avail) {
+                    board[i] = player;
+                    let res = minimax(board, player === 'O' ? 'X' : 'O');
+                    moves.push({index: i, score: res.score});
+                    board[i] = null;
+                }
+                return player === 'O' ? moves.sort((a,b)=>b.score-a.score)[0] : moves.sort((a,b)=>a.score-b.score)[0];
+            };
+            return minimax(b, p);
+        }
+
+        function checkSimple(b, p) {
+            const s = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return s.some(l => b[l[0]] === p && b[l[1]] === p && b[l[2]] === p);
+        }
+
+        function checkWinner() {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let l of lines) if (board[l[0]] && board[l[0]] === board[l[1]] && board[l[0]] === board[l[2]]) return l;
+            return board.includes(null) ? null : 'TIE';
+        }
+
+        window.addEventListener('pointerdown', (e) => {
+            if (!gameActive || (vsAI && currentPlayer === 'O')) return;
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(cells);
+            if (hits.length > 0) makeMove(hits[0].object.userData.index);
+        });
+
+        function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); }
+        animate();
+    </script>
+</body>
+</html>
